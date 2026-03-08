@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thermo Risk</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <div class="mx-auto flex min-h-screen max-w-5xl items-center justify-center p-4 sm:p-6">
+    <div class="w-full overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-200">
+      <div class="grid gap-0 md:grid-cols-[1.45fr_0.75fr]">
+        <section class="flex flex-col items-center justify-center p-6 sm:p-8 md:p-10">
+          <div class="mb-4 text-center">
+            <div class="text-5xl sm:text-6xl">🌡️</div>
+            <div id="temperatureValue" class="mt-3 text-4xl font-extrabold tracking-tight sm:text-6xl">0°C</div>
+          </div>
+
+          <div id="thermoShell" class="relative mt-4 flex h-[360px] w-32 items-end justify-center rounded-full bg-slate-200 p-3 shadow-inner transition-all duration-300 sm:h-[420px] sm:w-36">
+            <div class="absolute bottom-3 h-20 w-20 rounded-full bg-slate-300"></div>
+            <div id="thermoBulb" class="absolute bottom-6 z-10 h-14 w-14 rounded-full bg-red-500 shadow-lg shadow-red-200 transition-all duration-300"></div>
+            <div class="absolute bottom-14 w-6 rounded-full bg-slate-300 sm:w-7" style="height: 280px;"></div>
+            <div id="dangerBand" class="absolute bottom-[88px] z-[1] w-10 rounded-xl bg-red-100/80 sm:w-12" style="height: 165px;"></div>
+            <div id="thermoFill" class="absolute bottom-14 z-10 w-6 rounded-full bg-gradient-to-t from-blue-500 via-yellow-300 to-red-500 transition-all duration-500 sm:w-7" style="height: 0px;"></div>
+            <div class="pointer-events-none absolute inset-y-4 right-[-56px] flex flex-col justify-between text-sm font-semibold text-slate-500 sm:right-[-64px]">
+              <span>75°</span>
+              <span>60°</span>
+              <span>5°</span>
+              <span>-20°</span>
+            </div>
+          </div>
+
+          <div class="mt-8 flex w-full max-w-md gap-3 sm:gap-4">
+            <button id="safeBtn" class="flex-1 rounded-2xl bg-green-500 px-4 py-5 text-3xl font-bold text-white shadow-lg transition hover:scale-[1.02] hover:bg-green-600 active:scale-[0.99] sm:text-4xl" aria-label="Menor riesgo">
+              🟢
+            </button>
+            <button id="riskBtn" class="flex-1 rounded-2xl bg-red-500 px-4 py-5 text-3xl font-bold text-white shadow-lg transition hover:scale-[1.02] hover:bg-red-600 active:scale-[0.99] sm:text-4xl" aria-label="Mayor riesgo">
+              🔴
+            </button>
+          </div>
+
+          <div id="feedback" class="mt-6 min-h-[52px] rounded-2xl px-5 py-3 text-center text-2xl font-bold"></div>
+
+          <button id="nextBtn" class="mt-2 hidden rounded-2xl bg-slate-800 px-6 py-3 text-lg font-semibold text-white transition hover:bg-slate-900">
+            ➜
+          </button>
+        </section>
+
+        <aside class="flex flex-col justify-center border-t border-slate-200 bg-slate-50 p-6 md:border-l md:border-t-0">
+          <div class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+            <div id="progress" class="mb-4 text-center text-sm font-semibold text-slate-500">1 / 10</div>
+            <div class="grid grid-cols-2 gap-4 text-center">
+              <div class="rounded-2xl bg-emerald-50 p-4">
+                <div class="text-3xl">✅</div>
+                <div id="correctCount" class="mt-2 text-3xl font-extrabold">0</div>
+              </div>
+              <div class="rounded-2xl bg-rose-50 p-4">
+                <div class="text-3xl">❌</div>
+                <div id="wrongCount" class="mt-2 text-3xl font-extrabold">0</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-4">
+    <div class="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl ring-1 ring-slate-200">
+      <div id="resultIcon" class="text-6xl">✅</div>
+      <div id="resultScore" class="mt-4 text-5xl font-extrabold text-slate-900">10 / 10</div>
+      <div id="resultMessage" class="mt-4 text-xl font-bold text-slate-800">✅ Sabes cómo afecta la temperatura al crecimiento bacteriano</div>
+      <div class="mt-6 grid grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-emerald-50 p-4">
+          <div class="text-3xl">✅</div>
+          <div id="finalCorrect" class="mt-2 text-3xl font-extrabold">0</div>
+        </div>
+        <div class="rounded-2xl bg-rose-50 p-4">
+          <div class="text-3xl">❌</div>
+          <div id="finalWrong" class="mt-2 text-3xl font-extrabold">0</div>
+        </div>
+      </div>
+      <button id="restartBtn" class="mt-6 rounded-2xl bg-slate-800 px-6 py-3 text-lg font-semibold text-white transition hover:bg-slate-900">🔄</button>
+    </div>
+  </div>
+
+  <script>
+    const MIN_TEMP = -20;
+    const MAX_TEMP = 75;
+    const THERMO_MAX_HEIGHT = 280;
+
+    const temperaturePool = [
+      -20, -17, -14, -11, -8, -5, -2, 0, 2, 4,
+      5, 7, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39, 42, 45, 48, 51, 54, 57, 60,
+      64, 66, 68, 70, 72, 75
+    ];
+
+    let quizTemperatures = [];
+    let currentTemp = 0;
+    let questionNumber = 0;
+    let correct = 0;
+    let wrong = 0;
+    let answered = false;
+    let roundFinished = false;
+
+    const temperatureValue = document.getElementById('temperatureValue');
+    const thermoFill = document.getElementById('thermoFill');
+    const feedback = document.getElementById('feedback');
+    const correctCount = document.getElementById('correctCount');
+    const wrongCount = document.getElementById('wrongCount');
+    const safeBtn = document.getElementById('safeBtn');
+    const riskBtn = document.getElementById('riskBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const progress = document.getElementById('progress');
+    const thermoShell = document.getElementById('thermoShell');
+    const thermoBulb = document.getElementById('thermoBulb');
+    const resultOverlay = document.getElementById('resultOverlay');
+    const resultIcon = document.getElementById('resultIcon');
+    const resultScore = document.getElementById('resultScore');
+    const resultMessage = document.getElementById('resultMessage');
+    const finalCorrect = document.getElementById('finalCorrect');
+    const finalWrong = document.getElementById('finalWrong');
+
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildQuizTemperatures() {
+      const belowFive = shuffle(temperaturePool.filter(t => t < 5)).slice(0, 2);
+      const dangerZone = shuffle(temperaturePool.filter(t => t >= 5 && t <= 60)).slice(0, 5);
+      const aboveSixtyThree = shuffle(temperaturePool.filter(t => t > 63)).slice(0, 3);
+      return shuffle([...belowFive, ...dangerZone, ...aboveSixtyThree]);
+    }
+
+    function riskLevel(temp) {
+      return temp >= 5 && temp <= 60 ? 'high' : 'low';
+    }
+
+    function renderTemperature(temp) {
+      temperatureValue.textContent = `${temp}°C`;
+      const normalized = (temp - MIN_TEMP) / (MAX_TEMP - MIN_TEMP);
+      const fillHeight = Math.max(10, Math.round(normalized * THERMO_MAX_HEIGHT));
+      thermoFill.style.height = `${fillHeight}px`;
+    }
+
+    function updateCounters() {
+      correctCount.textContent = correct;
+      wrongCount.textContent = wrong;
+    }
+
+    function setButtonsDisabled(disabled) {
+      safeBtn.disabled = disabled;
+      riskBtn.disabled = disabled;
+      safeBtn.classList.toggle('opacity-50', disabled);
+      safeBtn.classList.toggle('cursor-not-allowed', disabled);
+      riskBtn.classList.toggle('opacity-50', disabled);
+      riskBtn.classList.toggle('cursor-not-allowed', disabled);
+    }
+
+    function clearFlash() {
+      thermoShell.classList.remove('ring-4', 'ring-emerald-300', 'ring-rose-300', 'bg-emerald-50', 'bg-rose-50');
+      thermoBulb.classList.remove('scale-110', 'shadow-emerald-300', 'shadow-rose-300');
+    }
+
+    function showFlash(isCorrect) {
+      clearFlash();
+      if (isCorrect) {
+        thermoShell.classList.add('ring-4', 'ring-emerald-300', 'bg-emerald-50');
+        thermoBulb.classList.add('scale-110', 'shadow-emerald-300');
+      } else {
+        thermoShell.classList.add('ring-4', 'ring-rose-300', 'bg-rose-50');
+        thermoBulb.classList.add('scale-110', 'shadow-rose-300');
+      }
+    }
+
+    function getResultContent(score) {
+      if (score <= 5) {
+        return {
+          icon: '🔁',
+          message: 'Repasa este tema otra vez'
+        };
+      }
+      if (score <= 8) {
+        return {
+          icon: '👍',
+          message: 'Vas bien, pero necesitas reforzarlo'
+        };
+      }
+      return {
+        icon: '✅',
+        message: 'Sabes cómo afecta la temperatura al crecimiento bacteriano'
+      };
+    }
+
+    function showResultOverlay() {
+      const content = getResultContent(correct);
+      resultIcon.textContent = content.icon;
+      resultScore.textContent = `${correct} / 10`;
+      resultMessage.textContent = `${content.icon} ${content.message}`;
+      finalCorrect.textContent = correct;
+      finalWrong.textContent = wrong;
+      resultOverlay.classList.remove('hidden');
+      resultOverlay.classList.add('flex');
+    }
+
+    function hideResultOverlay() {
+      resultOverlay.classList.add('hidden');
+      resultOverlay.classList.remove('flex');
+    }
+
+    function finishRound() {
+      roundFinished = true;
+      setButtonsDisabled(true);
+      nextBtn.classList.add('hidden');
+      showResultOverlay();
+    }
+
+    function resetRound() {
+      if (quizTemperatures.length === 0) {
+        finishRound();
+        return;
+      }
+
+      questionNumber += 1;
+      progress.textContent = `${questionNumber} / 10`;
+      answered = false;
+      currentTemp = quizTemperatures.shift();
+      renderTemperature(currentTemp);
+      feedback.className = 'mt-6 min-h-[52px] rounded-2xl px-5 py-3 text-center text-2xl font-bold';
+      feedback.textContent = '';
+      nextBtn.classList.add('hidden');
+      clearFlash();
+      setButtonsDisabled(false);
+    }
+
+    function startNewRound() {
+      quizTemperatures = buildQuizTemperatures();
+      questionNumber = 0;
+      correct = 0;
+      wrong = 0;
+      answered = false;
+      roundFinished = false;
+      updateCounters();
+      hideResultOverlay();
+      feedback.className = 'mt-6 min-h-[52px] rounded-2xl px-5 py-3 text-center text-2xl font-bold';
+      feedback.textContent = '';
+      clearFlash();
+      resetRound();
+    }
+
+    function answer(choice) {
+      if (answered || roundFinished) return;
+      answered = true;
+
+      const isCorrect =
+        (choice === 'low' && riskLevel(currentTemp) === 'low') ||
+        (choice === 'high' && riskLevel(currentTemp) === 'high');
+
+      if (isCorrect) {
+        correct += 1;
+        feedback.className = 'mt-6 min-h-[52px] rounded-2xl bg-emerald-100 px-5 py-3 text-center text-2xl font-bold text-emerald-700';
+        feedback.textContent = '✅';
+      } else {
+        wrong += 1;
+        feedback.className = 'mt-6 min-h-[52px] rounded-2xl bg-rose-100 px-5 py-3 text-center text-2xl font-bold text-rose-700';
+        feedback.textContent = '❌';
+      }
+
+      updateCounters();
+      showFlash(isCorrect);
+      setButtonsDisabled(true);
+
+      if (questionNumber === 10) {
+        finishRound();
+      } else {
+        nextBtn.classList.remove('hidden');
+      }
+    }
+
+    safeBtn.addEventListener('click', () => answer('low'));
+    riskBtn.addEventListener('click', () => answer('high'));
+    nextBtn.addEventListener('click', resetRound);
+    restartBtn.addEventListener('click', startNewRound);
+
+    startNewRound();
+  </script>
+</body>
+</html>
